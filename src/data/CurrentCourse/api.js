@@ -1,5 +1,6 @@
-import axios from "axios";
+import axiosLibrary from "axios";
 import { API_URL } from "../../utils/apiUrl";
+const axios = axiosLibrary.create({ withCredentials: true });
 export const getUserData = async ({ payload }) => {
   const response = axios
     .post(`${API_URL}/users`, {

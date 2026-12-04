@@ -10,6 +10,8 @@ const subFolderSlice = createSlice({
   reducers: {
     fetchDataRequest: (state, action) => {
       state.loading = true;
+      state.data = [];
+      state.error = "";
     },
     fetchDataSuccess: (state, action) => {
       state.loading = false;

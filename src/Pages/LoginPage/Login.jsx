@@ -12,7 +12,6 @@ import { loadUser, resetUser } from "../../data/CurrentCourse";
 
 import { useEffect } from "react";
 import { isEmpty } from "lodash";
-import { fetchDataRequest } from "../../data/SubFolderSlice";
 import { useNavigate } from "react-router-dom";
 
 function LoginPage({ setLogin }) {
@@ -32,13 +31,8 @@ function LoginPage({ setLogin }) {
   useEffect(() => {
     if (user?.id) {
       if (!isEmpty(course)) {
-        dispatch(
-          fetchDataRequest({
-            FOLDER_ID: course.id,
-          })
-        );
         setLogin(false);
-        navigate("/course");
+        navigate("/course?courseId="+encodeURIComponent(course.id));
       } else {
         setLogin(false);
       }

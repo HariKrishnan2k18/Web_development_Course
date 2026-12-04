@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useDispatch, useSelector } from "react-redux";
-import { fetchDataRequest } from "../../data/SubFolderSlice";
 import {
   CardContainer,
   CourseStatus,
@@ -204,15 +203,10 @@ function WelcomePage() {
                 <CardBody>
                   <CourseName>{course.name}</CourseName>
                   <StartCourseButton
-                    to="/course"
+                    to={"/course?courseId="+encodeURIComponent(course.id)}
                     onClick={(e) => {
                       dispatch(storeCourse(course));
                       if (user.user) {
-                        dispatch(
-                          fetchDataRequest({
-                            FOLDER_ID: course.id,
-                          })
-                        );
                       } else if (!user?.user) {
                         e.preventDefault();
                         setLogin(true);

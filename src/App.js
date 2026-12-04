@@ -5,11 +5,9 @@ import { Routers } from "./Router";
 
 function App() {
   return (
-    <React.StrictMode>
-      <Provider store={store}>
-        <Routers />
-      </Provider>
-    </React.StrictMode>
+    <Provider store={store}>
+      <Routers />
+    </Provider>
   );
 }
 

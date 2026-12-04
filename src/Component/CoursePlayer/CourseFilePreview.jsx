@@ -1,3 +1,4 @@
+import useLearningProgress from "./useLearningProgress";
 import { useEffect, useState } from "react";
 import { isMobile } from "react-device-detect";
 import { useTheme } from "styled-components";
@@ -20,8 +21,9 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[character]));
 
-export default function CourseFilePreview({ file }) {
+export default function CourseFilePreview({ file, userId, courseId, folder, initialPosition = 0 }) {
   const theme = useTheme();
+  const progress = useLearningProgress({ userId, courseId, file, folder, initialPosition });
   const [compactViewport, setCompactViewport] = useState(() => window.innerWidth <= 768);
   const mobilePlayback = isMobile || compactViewport;
 
@@ -34,7 +36,7 @@ export default function CourseFilePreview({ file }) {
   const [preview, setPreview] = useState(null);
   const [useDrive, setUseDrive] = useState(false);
   const video = file.mimeType?.startsWith("video/");
-  const nativeVideo = video && mobilePlayback && !useDrive;
+  const nativeVideo = video && !useDrive;
   const textPreview = isText(file) && !useDrive;
   const previewKey = `${file.id}-${attempt}-${textPreview}-${nativeVideo}`;
   const current = preview?.key === previewKey ? preview : null;
@@ -79,6 +81,14 @@ export default function CourseFilePreview({ file }) {
     };
   }, [file.id, file.name, file.mimeType, previewKey, textPreview]);
 
+  useEffect(() => {
+    if (!nativeVideo) return;
+    const timer = window.setTimeout(() => {
+      if ((progress.videoRef.current?.readyState || 0) < 2) setUseDrive(true);
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [nativeVideo, previewKey, progress.videoRef]);
+
   const finishLoading = () => setPreview((previous) =>
     previous?.key === previewKey ? { ...previous, loading: false } : previous
   );
@@ -110,15 +120,22 @@ export default function CourseFilePreview({ file }) {
           </div>
         ) : nativeVideo ? (
           <video
+            ref={progress.videoRef}
+            onTimeUpdate={progress.onTimeUpdate}
+            onPause={progress.onPause}
+            onSeeked={progress.onSeeked}
+            onEnded={progress.onEnded}
+            crossOrigin="use-credentials"
             key={previewKey}
             title={file.name || "Course video"}
             src={`${API_URL}/coursedetails/files/${encodeURIComponent(file.id)}/video`}
             controls
+            autoPlay
             playsInline
             preload="metadata"
-            onLoadedMetadata={finishLoading}
+            onLoadedMetadata={() => { progress.onLoadedMetadata(); finishLoading(); }}
             onCanPlay={finishLoading}
-            onError={() => setPreview({ key: previewKey, loading: false, error: true })}
+            onError={() => setUseDrive(true)}
             style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", background: "#000" }}
           />
         ) : (!textPreview || current?.srcDoc !== undefined) && (
@@ -134,8 +151,9 @@ export default function CourseFilePreview({ file }) {
             allowFullScreen
           />
         )}
-        {video && !isMobile && !current?.error && <DrivePopoutCover aria-hidden="true" />}
+        {video && !nativeVideo && !isMobile && !current?.error && <DrivePopoutCover aria-hidden="true" />}
       </VideoWrapper>
+      {video && <p role="status" style={{ padding: "8px 16px", margin: 0 }}>{useDrive ? "Drive preview does not support saving or resuming timestamps." : progress.status || "Your place is saved automatically."}</p>}
     </PreviewFrame>
   );
 }

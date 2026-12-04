@@ -1,5 +1,6 @@
-import axios from "axios";
+import axiosLibrary from "axios";
 import { API_URL } from "../../utils/apiUrl";
+const axios = axiosLibrary.create({ withCredentials: true });
 export const fetchFileContent = async (fileId, { signal } = {}) => {
   const response = await axios.get(
     `${API_URL}/coursedetails/files/${encodeURIComponent(fileId)}/content`,

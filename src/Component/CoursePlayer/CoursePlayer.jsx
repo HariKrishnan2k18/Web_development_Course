@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
 import {
@@ -28,7 +29,7 @@ import {
 } from "../../utils/helper";
 import { fetchApiData } from "../../data/SubFolderSlice/api";
 import { useNavigate } from "react-router-dom";
-import { API_URL } from "../../utils/apiUrl";
+
 import { isEmpty } from "lodash";
 import ContentList from "../ContentList/ContentList";
 import CourseFilePreview from "./CourseFilePreview";
@@ -44,7 +45,8 @@ const VideoPlayer = () => {
   const [currentSubFolder, setCurrentSubFolder] = useState(null);
   const navigate = useNavigate();
 
-  const prefetchingRef = useRef(false);
+  const folderRequests = useRef(new Map());
+  const folderCache = useRef(new Map());
   const restoredCourseRef = useRef(null);
 
   const { loading, data, error } = useSelector((s) => s.subFolderData);
@@ -67,11 +69,18 @@ const VideoPlayer = () => {
         fetchFolderVideos(sorted[0].id);
       }
     }
-  }, [data, course]);
+  }, [data, course?.id]);
 
   // Fetch videos for a specific folder
   const fetchFolderVideos = async (folderId) => {
-    if (folderVideosMap[folderId]) return folderVideosMap[folderId];
+    if (folderCache.current.has(folderId)) return folderCache.current.get(folderId);
+    if (folderRequests.current.has(folderId)) return folderRequests.current.get(folderId);
+    const request = loadFolderVideos(folderId);
+    folderRequests.current.set(folderId, request);
+    try { return await request; } finally { folderRequests.current.delete(folderId); }
+  };
+
+  const loadFolderVideos = async (folderId) => {
 
     setFolderLoadingMap((prev) => ({ ...prev, [folderId]: true }));
     try {
@@ -82,6 +91,7 @@ const VideoPlayer = () => {
         },
       });
       const sortedVideos = sortName(res || []);
+      folderCache.current.set(folderId, sortedVideos);
       setFolderVideosMap((prev) => ({
         ...prev,
         [folderId]: sortedVideos,
@@ -94,43 +104,6 @@ const VideoPlayer = () => {
       setFolderLoadingMap((prev) => ({ ...prev, [folderId]: false }));
     }
   };
-
-  // Prefetch remaining folders in background so timings and counts populate smoothly
-  useEffect(() => {
-    if (subFolders.length > 0 && !prefetchingRef.current) {
-      prefetchingRef.current = true;
-      let cancelled = false;
-
-      const prefetch = async () => {
-        for (const sf of subFolders) {
-          if (cancelled) break;
-          if (!folderVideosMap[sf.id]) {
-            try {
-              const res = await fetchApiData({
-                payload: {
-                  FOLDER_ID: sf.id,
-                  API_KEY: course?.apikey,
-                },
-              });
-              if (!cancelled && res) {
-                setFolderVideosMap((prev) => ({
-                  ...prev,
-                  [sf.id]: sortName(res),
-                }));
-              }
-            } catch (e) {
-              // ignore prefetch failure
-            }
-          }
-        }
-      };
-
-      prefetch();
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [subFolders]);
 
   // Videos and supporting files share the same viewing area.
   const handleVideoSelect = async (video, subfolder) => {
@@ -148,27 +121,6 @@ const VideoPlayer = () => {
     if (video.id === currentVideo?.id) return;
     setCurrentVideo(video);
 
-    // Viewing a resource must not replace the learner's last video progress.
-    if (video.mimeType?.startsWith("video/")) {
-      try {
-        if (user?.id) {
-          await fetch(`${API_URL}/users/${user.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              courses: {
-                id: course.id,
-                current_video: video,
-                current_folder: activeFolder,
-                courseName: course.name,
-              },
-            }),
-          });
-        }
-      } catch (err) {
-        console.error("Error updating play_video_id:", err);
-      }
-    }
   };
 
   // Toggle individual section accordion
@@ -197,39 +149,8 @@ const VideoPlayer = () => {
       const allIds = subFolders.map((f) => f.id);
       setExpandedFolderIds(allIds);
 
-      // Fetch any un-fetched folders in parallel
-      const missing = subFolders.filter((f) => !folderVideosMap[f.id]);
-      if (missing.length > 0) {
-        setFolderLoadingMap((prev) => {
-          const next = { ...prev };
-          missing.forEach((f) => (next[f.id] = true));
-          return next;
-        });
-
-        await Promise.all(
-          missing.map(async (f) => {
-            try {
-              const res = await fetchApiData({
-                payload: {
-                  FOLDER_ID: f.id,
-                  API_KEY: course?.apikey,
-                },
-              });
-              setFolderVideosMap((prev) => ({
-                ...prev,
-                [f.id]: sortName(res || []),
-              }));
-            } catch (e) {
-              console.error("Error fetching folder in expand-all:", f.name, e);
-            } finally {
-              setFolderLoadingMap((prev) => ({
-                ...prev,
-                [f.id]: false,
-              }));
-            }
-          })
-        );
-      }
+      // Load only on explicit expansion; serialize to leave bandwidth for video.
+      for (const folder of subFolders) await fetchFolderVideos(folder.id);
     }
   };
 
@@ -302,11 +223,13 @@ const VideoPlayer = () => {
 
   return (
     <>
+      <div style={{ padding: "16px 24px" }}><Link to="/">← Explore courses</Link></div>
       <Container>
         {/* ── Left: Video Panel ── */}
         <LeftContainer>
           {currentVideo?.id ? (
-            <CourseFilePreview key={currentVideo.id} file={currentVideo} />
+            <CourseFilePreview key={currentVideo.id} file={currentVideo} userId={user?.id} courseId={course.id} folder={currentSubFolder}
+              initialPosition={user?.courses?.find(c => String(c.id) === String(course.id))?.videoProgress?.[currentVideo.id]?.position || 0} />
           ) : (
             <VideoWrapper>
               <img
@@ -349,8 +272,8 @@ const VideoPlayer = () => {
               <HeaderStats>
                 {subFolders.length}{" "}
                 {subFolders.length === 1 ? "section" : "sections"}
-                {totalLecturesCount > 0 && ` • ${totalLecturesCount} lectures`}
-                {totalDurationText && ` • ${totalDurationText}`}
+                {totalLecturesCount > 0 && ` • ${totalLecturesCount} loaded lectures`}
+                {totalDurationText && ` • ${totalDurationText} loaded`}
               </HeaderStats>
               {subFolders.length > 0 && (
                 <ExpandAllButton onClick={handleToggleAllSections}>
