@@ -21,9 +21,9 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[character]));
 
-export default function CourseFilePreview({ file, userId, courseId, folder, initialPosition = 0 }) {
+export default function CourseFilePreview({ file, userId, courseId, folder }) {
   const theme = useTheme();
-  const progress = useLearningProgress({ userId, courseId, file, folder, initialPosition });
+  const progress = useLearningProgress({ userId, courseId, file, folder });
   const [compactViewport, setCompactViewport] = useState(() => window.innerWidth <= 768);
   const mobilePlayback = isMobile || compactViewport;
 

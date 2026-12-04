@@ -1,4 +1,3 @@
-import { waitForLearningSaves } from "./useLearningProgress";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useSearchParams } from "react-router-dom";
@@ -18,9 +17,9 @@ export default function CourseEntry() {
     const controller = new AbortController();
     setReady(false);
     setError("");
-    waitForLearningSaves().then(() => fetch(API_URL + "/users/me", {
+    fetch(API_URL + "/users/me", {
       credentials: "include", signal: controller.signal
-    })).then(async r => {
+    }).then(async r => {
       if (!r.ok) throw Error("Please sign in to continue learning.");
       return r.json();
     }).then(user => {

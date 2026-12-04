@@ -9,13 +9,15 @@ import folderReducer from "../../data/SubFolderSlice";
 import {fetchApiData} from "../../data/SubFolderSlice/api";
 import CoursePlayer from "./CoursePlayer";
 jest.mock("../../data/SubFolderSlice/api",()=>({fetchApiData:jest.fn()}));
-jest.mock("./CourseFilePreview",()=>()=>null);
+jest.mock("./CourseFilePreview",()=>({__esModule:true,default:jest.fn(()=>null)}));
 jest.mock("../ContentList/ContentList",()=>()=>null);
-test("restoration and initial expansion share one request; other sections are not prefetched",async()=>{
+import CourseFilePreview from "./CourseFilePreview";
+test("saved playback is not restored automatically; initial expansion fetches only its section",async()=>{
  window.scrollTo=jest.fn();let resolve;fetchApiData.mockReturnValue(new Promise(r=>{resolve=r;}));
  const folder={id:"folder_123456",mimeType:"application/vnd.google-apps.folder",name:"1. Intro"};
  const store=configureStore({reducer:{currentCourse:reducer,subFolderData:folderReducer},preloadedState:{currentCourse:{course:{id:"course_123456"},user:{id:"1",user:"learner",courses:[{id:"course_123456",current_folder:folder,current_video:{id:"video_123456",mimeType:"video/mp4"}}]}},subFolderData:{loading:false,error:"",data:[folder,{...folder,id:"folder_other123",name:"2. Other"}]}}});
  render(<Provider store={store}><MemoryRouter><ThemeProvider theme={lightTheme}><CoursePlayer/></ThemeProvider></MemoryRouter></Provider>);
  expect(fetchApiData).toHaveBeenCalledTimes(1);
+ expect(CourseFilePreview).not.toHaveBeenCalled();
  await act(async()=>{resolve([]);});expect(fetchApiData).toHaveBeenCalledTimes(1);
 });

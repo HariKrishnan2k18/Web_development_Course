@@ -20,20 +20,11 @@ export const sortName = (arr) => {
 export const getVideoDuration = (video) => {
   if (!video) return "";
   if (video.duration) return video.duration;
-  if (video.videoMediaMetadata?.durationMillis) {
-    const totalSec = Math.round(
-      Number(video.videoMediaMetadata.durationMillis) / 1000
-    );
-    const m = Math.floor(totalSec / 60);
-    const s = totalSec % 60;
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  }
   const match = (video.name || "").match(/[([]?(\d{1,2}):(\d{2})[)\]]?/);
   if (match) {
     return `${match[1]}:${match[2]}`;
   }
-  // Do not display a made-up duration.  It is more accurate to leave this
-  // blank until Drive has supplied metadata than to disagree with the player.
+  // Do not display a made-up duration when it is not part of the file name.
   return "";
 };
 

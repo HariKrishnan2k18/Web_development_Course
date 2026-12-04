@@ -9,12 +9,11 @@ export default function useLearningProgress({
   userId,
   courseId,
   file,
-  folder,
-  initialPosition = 0
+  folder
 }) {
   const dispatch = useDispatch();
   const videoRef = useRef(null);
-  const restored = useRef(false);
+  const readyToTrack = useRef(false);
   const snapshot = useRef(null);
   const lastSave = useRef(0);
   const latest = useRef(null);
@@ -35,7 +34,7 @@ export default function useLearningProgress({
   const save = useRef(null);
   save.current = () => {
     const v = videoRef.current || snapshot.current;
-    if (!v || !restored.current || !Number.isFinite(v.duration) || v.duration <= 0) return;
+    if (!v || !readyToTrack.current || !Number.isFinite(v.duration) || v.duration <= 0) return;
     const {
       userId,
       courseId,
@@ -98,10 +97,9 @@ export default function useLearningProgress({
     videoRef,
     status,
     onLoadedMetadata: () => {
-      const v = videoRef.current;
-      if (!v) return;
-      v.currentTime = Math.min(Math.max(0, latest.current ?? initialPosition), Number.isFinite(v.duration) ? v.duration : initialPosition);
-      restored.current = true;
+      // Playback starts at zero. Progress is sampled and saved after playback
+      // begins; no saved timestamp or API response gates lesson startup.
+      readyToTrack.current = true;
     },
     onTimeUpdate: () => {
       const v = videoRef.current;

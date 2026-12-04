@@ -47,7 +47,6 @@ const VideoPlayer = () => {
 
   const folderRequests = useRef(new Map());
   const folderCache = useRef(new Map());
-  const restoredCourseRef = useRef(null);
 
   const { loading, data, error } = useSelector((s) => s.subFolderData);
   const { course, user } = useSelector((s) => s.currentCourse);
@@ -154,30 +153,6 @@ const VideoPlayer = () => {
     }
   };
 
-  // Restore saved course progress if user had one
-  useEffect(() => {
-    if (
-      !loading && !error && user?.user && course?.id &&
-      restoredCourseRef.current !== course.id
-    ) {
-      restoredCourseRef.current = course.id;
-      // eslint-disable-next-line eqeqeq
-      const data = user.courses?.find((e) => e?.id == course?.id);
-      if (data?.current_video) {
-        handleVideoSelect(data?.current_video, data?.current_folder);
-        if (data?.current_folder) {
-          setCurrentSubFolder(data.current_folder);
-          setExpandedFolderIds((prev) =>
-            prev.includes(data.current_folder.id)
-              ? prev
-              : [...prev, data.current_folder.id]
-          );
-          fetchFolderVideos(data.current_folder.id);
-        }
-      }
-    }
-  }, [loading, error, course?.id, user]);
-
   const isVideoSelected = currentVideo?.mimeType?.startsWith("video/");
 
   // Compute total lectures and total course length
@@ -228,8 +203,7 @@ const VideoPlayer = () => {
         {/* ── Left: Video Panel ── */}
         <LeftContainer>
           {currentVideo?.id ? (
-            <CourseFilePreview key={currentVideo.id} file={currentVideo} userId={user?.id} courseId={course.id} folder={currentSubFolder}
-              initialPosition={user?.courses?.find(c => String(c.id) === String(course.id))?.videoProgress?.[currentVideo.id]?.position || 0} />
+            <CourseFilePreview key={currentVideo.id} file={currentVideo} userId={user?.id} courseId={course.id} folder={currentSubFolder} />
           ) : (
             <VideoWrapper>
               <img

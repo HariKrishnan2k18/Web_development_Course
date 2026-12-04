@@ -9,5 +9,5 @@ import CourseFilePreview from "./CourseFilePreview";
 jest.mock("react-loading-indicators",()=>({OrbitProgress:()=>null}));
 const mount=()=>render(<Provider store={configureStore({reducer:{currentCourse:reducer}})}><ThemeProvider theme={lightTheme}><CourseFilePreview file={{id:"video_file_123",name:"Lesson",mimeType:"video/mp4"}}/></ThemeProvider></Provider>);
 afterEach(()=>jest.useRealTimers());
-test("failed native playback switches to Drive preview",()=>{const view=mount();fireEvent.error(view.container.querySelector("video"));expect(view.container.querySelector("video")).toBeNull();expect(view.container.querySelector("iframe").src).toContain("drive.google.com/file/d/video_file_123/preview");});
+test("native lesson starts autoplaying and failed playback switches to Drive preview",()=>{const view=mount();expect(view.container.querySelector("video")).toHaveAttribute("autoplay");fireEvent.error(view.container.querySelector("video"));expect(view.container.querySelector("video")).toBeNull();expect(view.container.querySelector("iframe").src).toContain("drive.google.com/file/d/video_file_123/preview");});
 test("stalled initial loading cannot leave an endless native spinner",()=>{jest.useFakeTimers();const view=mount();act(()=>jest.advanceTimersByTime(15000));expect(view.container.querySelector("iframe")).not.toBeNull();});

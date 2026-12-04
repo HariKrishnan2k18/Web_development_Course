@@ -11,7 +11,6 @@ function Player() {
       id: "video_file_123",
       mimeType: "video/mp4"
     },
-    initialPosition: 755
   });
   return <><video data-testid="video" ref={p.videoRef} onLoadedMetadata={p.onLoadedMetadata} onTimeUpdate={p.onTimeUpdate} onPause={p.onPause} onSeeked={p.onSeeked} /><span>{p.status}</span></>;
 }
@@ -27,7 +26,7 @@ beforeEach(() => {
   if (!AbortSignal.timeout) AbortSignal.timeout = () => new AbortController().signal;
 });
 afterEach(() => jest.restoreAllMocks());
-test("resumes at 12:35 and saves a paused timestamp with credentials", async () => {
+test("starts from the beginning and saves a paused timestamp in the background", async () => {
   const view = mount();
   const video = view.getByTestId("video");
   Object.defineProperty(video, "duration", {
@@ -35,7 +34,7 @@ test("resumes at 12:35 and saves a paused timestamp with credentials", async () 
     configurable: true
   });
   fireEvent.loadedMetadata(video);
-  expect(video.currentTime).toBe(755);
+  expect(video.currentTime).toBe(0);
   video.currentTime = 801.25;
   fireEvent.pause(video);
   await act(async () => {
