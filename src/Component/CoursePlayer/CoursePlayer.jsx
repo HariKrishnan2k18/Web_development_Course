@@ -37,6 +37,9 @@ import { FaArrowLeft } from "react-icons/fa";
 
 const VideoPlayer = () => {
   const theme = useTheme();
+  const { loading, data, error } = useSelector((s) => s.subFolderData);
+  const { course, user } = useSelector((s) => s.currentCourse);
+  const savedCourse = user?.courses?.find((item) => String(item.id) === String(course?.id));
   const [currentVideo, setCurrentVideo] = useState(null);
   const [subFolders, setSubFolders] = useState([]);
   const [expandedFolderIds, setExpandedFolderIds] = useState([]);
@@ -48,8 +51,14 @@ const VideoPlayer = () => {
   const folderRequests = useRef(new Map());
   const folderCache = useRef(new Map());
 
-  const { loading, data, error } = useSelector((s) => s.subFolderData);
-  const { course, user } = useSelector((s) => s.currentCourse);
+  // Pick up the last lesson for this course, but the player starts it at 0.
+  // This makes Start Course open a video while keeping saved timestamps out of
+  // the playback startup path.
+  useEffect(() => {
+    if (!currentVideo && savedCourse?.current_video) {
+      setCurrentVideo(savedCourse.current_video);
+    }
+  }, [savedCourse, currentVideo]);
 
   // Initialize folders when course data arrives
   useEffect(() => {
@@ -62,13 +71,25 @@ const VideoPlayer = () => {
       const sorted = sortName(folders);
       setSubFolders(sorted);
 
-      // Default expand the first folder if none expanded yet
+      // Expand the last active section when available, otherwise the first.
       if (sorted.length > 0 && expandedFolderIds.length === 0) {
-        setExpandedFolderIds([sorted[0].id]);
-        fetchFolderVideos(sorted[0].id);
+        const savedFolder = savedCourse?.current_folder;
+        const initialFolder = sorted.find((folder) => folder.id === savedFolder?.id) || sorted[0];
+        setCurrentSubFolder(initialFolder);
+        setExpandedFolderIds([initialFolder.id]);
+        fetchFolderVideos(initialFolder.id);
       }
     }
   }, [data, course?.id]);
+
+  // If this is a learner's first visit to the course, start its first lecture
+  // after the initial section list is ready.
+  useEffect(() => {
+    if (currentVideo?.id || !currentSubFolder?.id || folderLoadingMap[currentSubFolder.id]) return;
+    const files = folderVideosMap[currentSubFolder.id];
+    const firstVideo = files?.find((file) => file.mimeType?.startsWith("video/"));
+    if (firstVideo) setCurrentVideo(firstVideo);
+  }, [currentVideo?.id, currentSubFolder?.id, folderVideosMap, folderLoadingMap]);
 
   // Fetch videos for a specific folder
   const fetchFolderVideos = async (folderId) => {

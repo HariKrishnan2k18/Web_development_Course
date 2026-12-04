@@ -85,7 +85,7 @@ export default function CourseFilePreview({ file, userId, courseId, folder }) {
     if (!nativeVideo) return;
     const timer = window.setTimeout(() => {
       if ((progress.videoRef.current?.readyState || 0) < 2) setUseDrive(true);
-    }, 15000);
+    }, 45000);
     return () => window.clearTimeout(timer);
   }, [nativeVideo, previewKey, progress.videoRef]);
 
